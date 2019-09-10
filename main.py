@@ -5,7 +5,7 @@ from PyQt5.QtGui import *
 
 # Only needed for access to command line arguments
 import sys
-
+import os.path
 
 # Subclass QMainWindow to customise your application's main window
 class MainWindow(QMainWindow):
@@ -13,10 +13,11 @@ class MainWindow(QMainWindow):
     def __init__(self, *args, **kwargs):
         super(MainWindow, self).__init__(*args, **kwargs)
 
-        self.filePath = '.'
+        self.filePath = os.path.join('.' , 'target')
+        self.newLabel = ''
         self.setWindowTitle("ImageLabeller")
         layout = QHBoxLayout()
-        self.createFileTree(layout)
+        tree = self.createFileTree(layout)
 
         groupbox = QGroupBox("Image Box")
         rightalign = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -31,6 +32,9 @@ class MainWindow(QMainWindow):
 
         self.imagewidget = ImageViewer(self)
         vbox.addWidget(self.imagewidget)
+
+        self.createArrows(vbox)
+        self.createLabelField(vbox)
 
         mainwidget = QWidget()
         mainwidget.setLayout(layout)
@@ -78,11 +82,53 @@ class MainWindow(QMainWindow):
 
         layout.addLayout(horizLay)
 
+    def createLabelField(self, layout):
+        horizLay = QHBoxLayout()
+        horizLay.setAlignment(Qt.AlignBottom)
+
+        label = QLabel("Label")
+        self.labelBox = QLineEdit(self)
+        #self.labelBox.textChanged.connect(self.on_textchange)
+
+        self.saveButton = QPushButton("Save", self)
+        self.saveButton.setEnabled(False)
+        self.saveButton.clicked.connect(self.on_buttonClick)
+
+        horizLay.addWidget(label)
+        horizLay.addWidget(self.labelBox)
+        horizLay.addWidget(self.saveButton)
+
+        layout.addLayout(horizLay)
+
+    def createArrows(self, layout):
+        horizLay = QHBoxLayout()
+        horizLay.setAlignment(Qt.AlignBottom)
+
+        instructions = QLabel("Press Next / Previous to view the next image.")
+
+        self.previousButton = QPushButton("Previous", self)
+        self.previousButton.setEnabled(False)
+        self.previousButton.setMaximumWidth(100)
+        #self.previousButton.clicked.connect(self.on_buttonClick)
+
+        self.nextButton = QPushButton("Next", self)
+        self.nextButton.setEnabled(False)
+        self.nextButton.setMaximumWidth(100)
+        #self.nextButton.clicked.connect(self.on_buttonClick)
+
+        horizLay.addWidget(self.previousButton)
+        horizLay.addStretch()
+        horizLay.addWidget(instructions)
+        horizLay.addStretch()
+        horizLay.addWidget(self.nextButton)
+
+        layout.addLayout(horizLay)
+
     def createActions(self):
         self.exitAct = QAction("E&xit", self, shortcut="Ctrl+Q", triggered=self.close)
 
     def createFileTree(self, layout):
-        tree = QTreeView()
+        tree = CustomTreeView()
 
         leftalign = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         leftalign.setHorizontalStretch(1)
@@ -90,27 +136,57 @@ class MainWindow(QMainWindow):
 
         self.model = QFileSystemModel()
         self.model.setRootPath('')
-        indexRoot = self.model.index(self.model.rootPath())
-        tree.setRootIndex(indexRoot)
+        tree.setRootIndex(self.model.index(self.model.rootPath()))
         tree.clicked.connect(self.on_treeView_clicked)
 
         tree.setModel(self.model)
         tree.setAnimated(False)
         tree.setIndentation(20)
         tree.setSortingEnabled(True)
+        tree.setContextMenuPolicy(Qt.ActionsContextMenu)
+
+        tree.setRootIndex(self.model.index(QDir.homePath()))
 
         layout.addWidget(tree)
+        return tree
 
-    @pyqtSlot(QModelIndex)
+    def generateFileName(self, label, origFilename):
+        _, ext = os.path.splitext(origFilename)
+
+        index = 0
+        fileName = label + '_'
+        while(os.path.isfile(fileName+str(index)+ext)):
+            index = index+1
+
+        return fileName+str(index)+ext
+
     def on_treeView_clicked(self, index):
         indexItem = self.model.index(index.row(), 0, index.parent())
         self.filePath = self.model.filePath(indexItem)
 
         if self.imagewidget:
             self.imagewidget.openFile(self.filePath)
+            self.saveButton.setEnabled(True)
 
     def on_valuechange(self):
         self.imagewidget.imageLabel.resize(self.widthBox.value(), self.heightBox.value())
+
+    # def on_textchange(self):
+    #     self.labelBox.setText('')
+
+    @pyqtSlot()
+    def on_buttonClick(self):
+        label = self.labelBox.text()
+        if label != '':
+            img = self.imagewidget.imageLabel.pixmap()
+            fileName = os.path.join(self.filePath, self.generateFileName(label, self.imagewidget.currentFilename))
+            self.imagewidget.save(img, fileName)
+        else:
+            dlg = QMessageBox(self)
+            dlg.setWindowTitle('Warning')
+            dlg.setIcon(QMessageBox.Warning)
+            dlg.setText('Please provide a valid label.')
+            dlg.exec_()
 
 class ImageViewer(QWidget):
     def __init__(self, parent):
@@ -119,18 +195,20 @@ class ImageViewer(QWidget):
         self.parent = parent
         self.printer = QPrinter()
         self.scaleFactor = 0.0
+        self.currentFilename = None
 
         self.layout = QHBoxLayout()
         self.setLayout(self.layout)
         self.imageLabel = ImageCropLabel(self)
 
         self.imageLabel.setBackgroundRole(QPalette.Base)
-        self.imageLabel.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        self.imageLabel.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.imageLabel.setScaledContents(True)
 
         self.scrollArea = QScrollArea()
-        self.scrollArea.setBackgroundRole(QPalette.Dark)
+        self.scrollArea.setBackgroundRole(QPalette.Light)
         self.scrollArea.setWidget(self.imageLabel)
+        self.scrollArea.setAlignment(Qt.AlignHCenter | Qt.AlignVCenter)
         self.scrollArea.setVisible(False)
 
         self.layout.addWidget(self.scrollArea)
@@ -165,6 +243,7 @@ class ImageViewer(QWidget):
 
     def openFile(self, fileName):
         if fileName:
+            self.currentFilename = fileName
             image = QImage(fileName)
             if image.isNull():
                 QMessageBox.information(self, "Image Viewer", "Cannot load %s." % fileName)
@@ -178,6 +257,7 @@ class ImageViewer(QWidget):
             self.scrollArea.setVisible(True)
             self.printAct.setEnabled(True)
             self.fitToWindowAct.setEnabled(True)
+            self.parent.saveButton.setEnabled(True)
             self.updateActions()
 
             if not self.fitToWindowAct.isChecked():
@@ -187,10 +267,15 @@ class ImageViewer(QWidget):
         options = QFileDialog.Options()
         fileName, _ = QFileDialog.getSaveFileName(self, 'QFileDialog.getSaveFileName()', '',
                                                   'Images (*.tiff *.tif *.png *.jpeg *.jpg *.bmp *.gif)', options=options)
-        if self.imageLabel.pixmap():
-            toSave = self.imageLabel.pixmap().scaled(self.imageLabel.width(), self.imageLabel.height())
-            toSave = toSave.toImage()
-            toSave.save(fileName)
+
+        img = self.imageLabel.pixmap()
+        if img:
+            toSave = img.scaled(self.imageLabel.width(), self.imageLabel.height())
+            self.save(toSave)
+
+    def save(self, img, fileName):
+        toSave = img.toImage()
+        toSave.save(fileName)
 
     def print_(self):
         dialog = QPrintDialog(self.printer, self)
@@ -327,6 +412,17 @@ class UndoResize(QUndoCommand):
         self.imagelabel.parent.normalSize()
         self.imagelabel.updateFields(self.oldPixmap.width(), self.oldPixmap.height())
 
+
+class CustomTreeView(QTreeView):
+    def __init__(self, parentQWidget=None):
+        super(CustomTreeView, self).__init__(parentQWidget)
+
+    def mouseReleaseEvent(self, QMouseEvent):
+        if QMouseEvent.button() & Qt.RightButton:
+            index = self.indexAt(QMouseEvent.pos())
+            if index.isValid() & self.model() :
+                indexItem = self.model().index(index.row(), 0, index.parent())
+                self.filePath = self.model().filePath(indexItem)
 
 
 # You need one (and only one) QApplication instance per application.

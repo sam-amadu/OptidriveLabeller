@@ -9,13 +9,11 @@
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 
-from CustomDialog import CustomDialog
-
 
 class Ui_Dialog(object):
     def setupUi(self, Dialog):
         Dialog.setObjectName("Dialog")
-        Dialog.resize(481, 250)
+        Dialog.resize(489, 260)
         sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum)
         sizePolicy.setHorizontalStretch(0)
         sizePolicy.setVerticalStretch(0)
@@ -32,19 +30,24 @@ class Ui_Dialog(object):
         self.InfoText.setWordWrap(True)
         self.InfoText.setObjectName("InfoText")
         self.verticalLayout.addWidget(self.InfoText)
+        self.classLayout = QtWidgets.QHBoxLayout()
+        self.classLayout.setContentsMargins(0, -1, -1, -1)
+        self.classLayout.setSpacing(7)
+        self.classLayout.setObjectName("classLayout")
+        self.classLabel = QtWidgets.QLabel(Dialog)
+        self.classLabel.setObjectName("classLabel")
+        self.classLayout.addWidget(self.classLabel)
+        self.classField = QtWidgets.QLineEdit(Dialog)
+        self.classField.setObjectName("classField")
+        self.classLayout.addWidget(self.classField)
+        self.verticalLayout.addLayout(self.classLayout)
         self.sourceLayout = QtWidgets.QHBoxLayout()
         self.sourceLayout.setObjectName("sourceLayout")
         self.sourceLabel = QtWidgets.QLabel(Dialog)
         self.sourceLabel.setAlignment(QtCore.Qt.AlignLeading|QtCore.Qt.AlignLeft|QtCore.Qt.AlignVCenter)
         self.sourceLabel.setObjectName("sourceLabel")
         self.sourceLayout.addWidget(self.sourceLabel)
-        self.sourcePath = QtWidgets.QTextEdit(Dialog)
-        sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
-        sizePolicy.setHorizontalStretch(0)
-        sizePolicy.setVerticalStretch(0)
-        sizePolicy.setHeightForWidth(self.sourcePath.sizePolicy().hasHeightForWidth())
-        self.sourcePath.setSizePolicy(sizePolicy)
-        self.sourcePath.setMaximumSize(QtCore.QSize(16777215, 30))
+        self.sourcePath = QtWidgets.QLineEdit(Dialog)
         self.sourcePath.setObjectName("sourcePath")
         self.sourceLayout.addWidget(self.sourcePath)
         self.selectSource = QtWidgets.QPushButton(Dialog)
@@ -56,13 +59,7 @@ class Ui_Dialog(object):
         self.targetLabel = QtWidgets.QLabel(Dialog)
         self.targetLabel.setObjectName("targetLabel")
         self.targetLayout.addWidget(self.targetLabel)
-        self.targetPath = QtWidgets.QTextEdit(Dialog)
-        sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
-        sizePolicy.setHorizontalStretch(0)
-        sizePolicy.setVerticalStretch(0)
-        sizePolicy.setHeightForWidth(self.targetPath.sizePolicy().hasHeightForWidth())
-        self.targetPath.setSizePolicy(sizePolicy)
-        self.targetPath.setMaximumSize(QtCore.QSize(16777215, 30))
+        self.targetPath = QtWidgets.QLineEdit(Dialog)
         self.targetPath.setObjectName("targetPath")
         self.targetLayout.addWidget(self.targetPath)
         self.selectTarget = QtWidgets.QPushButton(Dialog)
@@ -85,7 +82,8 @@ class Ui_Dialog(object):
     def retranslateUi(self, Dialog):
         _translate = QtCore.QCoreApplication.translate
         Dialog.setWindowTitle(_translate("Dialog", "Starting.."))
-        self.InfoText.setText(_translate("Dialog", "Please select your source and target directory to start the application."))
+        self.InfoText.setText(_translate("Dialog", "Please select your source and target directory as well as your  to start the application."))
+        self.classLabel.setText(_translate("Dialog", "Please enter classes (e.g. cls1, cls2, ...)"))
         self.sourceLabel.setText(_translate("Dialog", "Source directory"))
         self.selectSource.setText(_translate("Dialog", "Select..."))
         self.targetLabel.setText(_translate("Dialog", "Target directory"))
@@ -95,7 +93,8 @@ class Ui_Dialog(object):
 if __name__ == "__main__":
     import sys
     app = QtWidgets.QApplication(sys.argv)
+    Dialog = QtWidgets.QDialog()
     ui = Ui_Dialog()
-    Dialog = CustomDialog(ui)
+    ui.setupUi(Dialog)
     Dialog.show()
     sys.exit(app.exec_())

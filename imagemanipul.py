@@ -3,8 +3,8 @@ import os.path
 from PyQt5.QtCore import Qt, QRect, QSize
 from PyQt5.QtGui import QPalette, QImage, QPixmap, QPainter, QKeySequence
 from PyQt5.QtPrintSupport import QPrinter, QPrintDialog
-from PyQt5.QtWidgets import QWidget, QHBoxLayout, QSizePolicy, QScrollArea, QUndoStack, QMenu, QFileDialog, QMessageBox, \
-    QAction, QLabel, QRubberBand, QUndoCommand
+from PyQt5.QtWidgets import QWidget, QSizePolicy, QScrollArea, QUndoStack, QMenu, QFileDialog, QMessageBox, \
+    QAction, QLabel, QRubberBand, QUndoCommand, QVBoxLayout
 
 
 class ImageViewer(QWidget):
@@ -16,7 +16,7 @@ class ImageViewer(QWidget):
         self.scaleFactor = 0.0
         self.currentFilename = None
 
-        self.layout = QHBoxLayout()
+        self.layout = QVBoxLayout()
         self.setLayout(self.layout)
         self.imageLabel = ImageCropLabel(self)
 
@@ -32,6 +32,11 @@ class ImageViewer(QWidget):
         self.scrollArea.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
         self.layout.addWidget(self.scrollArea)
+
+        self.coords = QLabel('(x, y)')
+        self.coords.setAlignment(Qt.AlignRight)
+        self.coords.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Maximum)
+        self.layout.addWidget(self.coords)
         self.undoStack = QUndoStack(self)
 
     def createMenus(self, menubar):
@@ -100,7 +105,7 @@ class ImageViewer(QWidget):
 
     def saveImg(self, img, fileName):
         toSave = img.toImage()
-        toSave.save(fileName)
+        toSave.save(str(fileName))
 
     def print_(self):
         dialog = QPrintDialog(self.printer, self)
@@ -181,8 +186,7 @@ class ImageCropLabel(QLabel):
         super(ImageCropLabel, self).__init__(parentQWidget)
         self.parent = parentQWidget
         self.oldPixmap = QPixmap(self.pixmap())
-
-
+        self.setMouseTracking(1)
 
     def mousePressEvent(self, eventQMouseEvent):
         if eventQMouseEvent.button() & Qt.LeftButton:
@@ -192,8 +196,11 @@ class ImageCropLabel(QLabel):
             self.currentQRubberBand.setGeometry(QRect(self.originQPoint, QSize()))
             self.currentQRubberBand.show()
 
+
     def mouseMoveEvent(self, eventQMouseEvent):
         try:
+
+            self.parent.coords.setText('( %d , %d )' % (eventQMouseEvent.x(), eventQMouseEvent.y()))
             getattr(self, 'currentQRubberBand')
         except AttributeError:
             pass  # No attribute currentQRubberBand, but that's expected.
@@ -203,13 +210,13 @@ class ImageCropLabel(QLabel):
     def mouseReleaseEvent(self, eventQMouseEvent):
         if eventQMouseEvent.button() & Qt.LeftButton:
             currentQRect = self.currentQRubberBand.geometry()
-            self.currentQRubberBand.deleteLater()
             cropQPixmap = self.pixmap().copy(currentQRect)
 
             command = UndoResize(self, cropQPixmap,  self.oldPixmap)
             self.parent.undoStack.push(command)
 
             self.setPixmap(cropQPixmap)
+            self.currentQRubberBand.hide()
             self.parent.normalSize()
             self.updateFields(cropQPixmap.width(), cropQPixmap.height())
 

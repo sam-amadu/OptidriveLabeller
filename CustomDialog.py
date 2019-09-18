@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import pyqtSlot, QObject
 from PyQt5.QtWidgets import QDialog, QFileDialog, QTextEdit, QPushButton
@@ -8,11 +10,18 @@ class CustomDialog(QDialog):
         super(CustomDialog, self).__init__()
         ui.setupUi(self)
         self.ui = ui
+        self.filePath = ''
+        self.rootPath = ''
+        self.classes = []
+
+    def stringToArray(self, string):
+        return set([x.strip() for x in string.split(',')])
 
     @pyqtSlot()
     def submit(self):
-        self.filePath = self.ui.targetPath.toPlainText()
-        self.rootPath = self.ui.sourcePath.toPlainText()
+        self.filePath = Path(self.ui.targetPath.text())
+        self.rootPath = Path(self.ui.sourcePath.text())
+        self.classes = self.stringToArray(self.ui.classField.text())
         self.close()
 
     @pyqtSlot()

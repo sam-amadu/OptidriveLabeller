@@ -1,15 +1,20 @@
+import math
+
+from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import *
 from PyQt5.QtCore import *
 
 import sys
-import os.path
+from pathlib import Path
 import glob
 
 import imagemanipul
 from CustomDialog import CustomDialog
+from CustomFileSystemModel import CustomFileSystemModel
 from CustomTreeView import CustomTreeView
 from bootDialog import Ui_Dialog
 
+WINDOW_ICON = ".\\resources\\label.svg"
 FILE_ICON_OK = 'ok.svg'
 
 
@@ -19,17 +24,23 @@ class MainWindow(QMainWindow):
     def __init__(self, *args, **kwargs):
         super(MainWindow, self).__init__()
 
+        self.setWindowIcon(QIcon(WINDOW_ICON))
         self.index = 0
         self.files = []
+        self.processed = []
+        self.radios = []
+        self.csv = False
 
         if args is None or len(args[0]) == 1:
             startDiag = self.showStartupDialog()
             self.filePath = startDiag.filePath
             self.rootPath = startDiag.rootPath
+            self.classes = startDiag.classes
         else:
             argarr = self.getArguments(*args)
-            self.filePath = argarr[0] if len(argarr) > 0 else os.path.join('.' , 'target')
-            self.rootPath = argarr[1]
+            self.filePath = Path(argarr[0]) if len(argarr) > 0 else Path('.').joinpath('target')
+            self.rootPath = Path(argarr[1])
+            self.classes = [x.strip() for x in argarr[2].split(',')]
 
         self.newLabel = ''
         self.setWindowTitle("ImageLabeller")
@@ -64,7 +75,6 @@ class MainWindow(QMainWindow):
 
         self.imagewidget.createActions()
         self.createActions()
-        self.tree.addAction(self.openAct)
         self.imagewidget.createMenus(self.menuBar())
         self.createMenus()
 
@@ -72,7 +82,9 @@ class MainWindow(QMainWindow):
 
     def showStartupDialog(self):
         startDiag = CustomDialog(Ui_Dialog())
+        startDiag.setWindowIcon(QIcon(WINDOW_ICON))
         startDiag.exec()
+
         return startDiag
 
     def getArguments(self, *args):
@@ -89,6 +101,10 @@ class MainWindow(QMainWindow):
         self.fileMenu = QMenu("&Exit", self)
         self.fileMenu.addAction(self.exitAct)
 
+        self.labelMenu = QMenu("Labelling", self)
+        self.labelMenu.addAction(self.csvAct)
+
+        self.menuBar().addMenu(self.labelMenu)
         self.menuBar().addMenu(self.fileMenu)
 
     def setWidth(self, value):
@@ -121,23 +137,33 @@ class MainWindow(QMainWindow):
         layout.addLayout(horizLay)
 
     def createLabelField(self, layout):
-        horizLay = QHBoxLayout()
-        horizLay.setAlignment(Qt.AlignBottom)
+        grid = QGridLayout()
+        hbox = QHBoxLayout()
 
-        label = QLabel("Label")
+        group = QGroupBox('Labelling')
+        group.setLayout(hbox)
+        group.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Minimum)
+        hbox.addLayout(grid)
 
-        self.labelBox = QLineEdit(self)
+        cols = 3
+        c_index = 0
+        r_index = 0
+        for cla in self.classes:
+            radio = QRadioButton(cla)
+            self.radios.append(radio)
+            grid.addWidget(radio, r_index, c_index)
+            if c_index == cols:
+                c_index = 0
+            c_index += 1
 
         self.saveButton = QPushButton("Save", self)
         self.saveButton.setDefault(True)
         self.saveButton.setEnabled(False)
+        self.saveButton.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.saveButton.clicked.connect(self.on_buttonClick)
 
-        horizLay.addWidget(label)
-        horizLay.addWidget(self.labelBox)
-        horizLay.addWidget(self.saveButton)
-
-        layout.addLayout(horizLay)
+        hbox.addWidget(self.saveButton)
+        layout.addWidget(group)
 
     def createArrows(self, layout):
         horizLay = QHBoxLayout()
@@ -165,13 +191,10 @@ class MainWindow(QMainWindow):
 
     def createActions(self):
         self.exitAct = QAction("&Exit", self, shortcut="Ctrl+Q", triggered=self.close)
-        self.openAct = QAction("&Open", self, triggered=self.open)
+        self.csvAct = QAction("Save in CSV", self, shortcut="Ctrl+G", checkable=True, triggered=self.toggleCollateMode)
 
-    def open(self):
-        if self.imagewidget is not None and self.tree.filePath != '':
-            self.imagewidget.openFile(self.tree.filePath)
-            self.enableButtons()
-
+    def toggleCollateMode(self):
+        self.csv = self.csvAct.isChecked()
 
     def enableButtons(self):
         self.previousButton.setEnabled(True)
@@ -179,13 +202,13 @@ class MainWindow(QMainWindow):
         self.saveButton.setEnabled(True)
 
     def createFileTree(self, layout, rootPath=None):
-        tree = CustomTreeView()
+        tree = CustomTreeView(self)
 
         leftalign = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         leftalign.setHorizontalStretch(1)
         tree.setSizePolicy(leftalign)
 
-        self.model = QFileSystemModel()
+        self.model = CustomFileSystemModel(self.processed)
         self.model.setRootPath('')
         tree.setRootIndex(self.model.index(self.model.rootPath()))
 
@@ -195,37 +218,57 @@ class MainWindow(QMainWindow):
         tree.setSortingEnabled(True)
         tree.setContextMenuPolicy(Qt.ActionsContextMenu)
 
-        tree.setRootIndex(self.model.index(rootPath if rootPath is not None else QDir.homePath()))
+        tree.setRootIndex(self.model.index(str(rootPath) if rootPath is not None else QDir.homePath()))
 
         layout.addWidget(tree)
         return tree
 
-    def generateFileName(self, label, origFilename):
-        _, ext = os.path.splitext(origFilename)
+    def generateFileName(self, origFilename):
+        ext = Path(origFilename).suffix
 
         index = 0
-        fileName = label + '_'
-        while(os.path.isfile(os.path.join(self.filePath, fileName+str(index)+ext))):
+        fileName = 'img_'
+        while self.filePath.joinpath(fileName + str(index) + ext).is_file():
             index = index+1
 
-        return os.path.join(self.filePath, fileName+str(index)+ext)
+        return self.filePath.joinpath(fileName+str(index)+ext)
 
     def on_valuechange(self):
         self.imagewidget.imageLabel.resize(self.widthBox.value(), self.heightBox.value())
 
     @pyqtSlot()
     def on_buttonClick(self):
-        label = self.labelBox.text()
-        if label != '':
-            img = self.imagewidget.imageLabel.pixmap()
-            fileName = self.generateFileName(label, self.imagewidget.currentFilename)
-            self.imagewidget.saveImg(img, fileName)
+        selected = next(filter(lambda item: item.isChecked(), self.radios))
+        if selected is not None:
+            label = selected.text()
+            try:
+                img = self.imagewidget.imageLabel.pixmap()
+                fileName = self.generateFileName(self.imagewidget.currentFilename)
+                self.imagewidget.saveImg(img, fileName)
 
-            dlg = QMessageBox(self)
-            dlg.setWindowTitle('Success')
-            dlg.setIcon(QMessageBox.Information)
-            dlg.setText('Successfully saved ' + fileName)
-            dlg.exec_()
+                if self.csv:
+                    with self.filePath.joinpath('labels.csv').open(mode='a+') as file:
+                        file.write(str(fileName) + ';' + label + '\n')
+                else:
+                    name = fileName.name
+                    with self.filePath.joinpath(name+'.txt').open(mode='a+') as file:
+                        file.write(label + '\n')
+                self.processed.append(Path(self.imagewidget.currentFilename))
+                modelIndex = self.tree.currentIndex()
+                self.tree.model().setData(modelIndex, QIcon(".\\resources\\ok.svg"), Qt.DecorationRole)
+            except:
+                dlg = QMessageBox(self)
+                dlg.setWindowTitle('Failed')
+                dlg.setIcon(QMessageBox.Warning)
+                dlg.setText('Failed to save ' + str(fileName))
+                dlg.exec_()
+            else:
+                # only popup if no error occured
+                dlg = QMessageBox(self)
+                dlg.setWindowTitle('Success')
+                dlg.setIcon(QMessageBox.Information)
+                dlg.setText('Successfully saved ' + str(fileName))
+                dlg.exec_()
         else:
             dlg = QMessageBox(self)
             dlg.setWindowTitle('Warning')
@@ -234,16 +277,18 @@ class MainWindow(QMainWindow):
             dlg.exec_()
 
     def getNeighbours(self, fileName):
-        _, ext = os.path.splitext(fileName)
-        dir = os.path.dirname(fileName)
-        self.files = glob.glob(os.path.join(dir, '*'+ext))
+        path = Path(fileName)
+        ext = path.suffix
+        dir = path.parent.resolve()
+        self.files = sorted(dir.glob("*"+ext))
+
         self.getCurrentFileIndex(fileName)
 
     def getCurrentFileIndex(self, fileName):
         index = 0
         for file in self.files:
-            name = os.path.basename(file)
-            curname = os.path.basename(fileName)
+            name = file.name
+            curname = Path(fileName).name
 
             if name == curname:
                 self.index = index
@@ -267,7 +312,8 @@ class MainWindow(QMainWindow):
 
     def openNextFile(self, reversed=False):
         if self.files:
-            self.imagewidget.openFile(self.getNextFileName(reversed=reversed))
+            self.imagewidget.openFile(str(self.getNextFileName(reversed=reversed)))
+
 
     def getNextFileName(self, reversed=False):
         if reversed:

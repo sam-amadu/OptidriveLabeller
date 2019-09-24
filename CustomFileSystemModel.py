@@ -5,7 +5,7 @@ from PyQt5.QtCore import *
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QFileSystemModel
 
-OK_ICON = ".\\resources\\ok.svg"
+OK_ICON = ":\\resources\\ok.svg"
 
 
 class CustomFileSystemModel(QFileSystemModel):

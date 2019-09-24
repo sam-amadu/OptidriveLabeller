@@ -1,8 +1,9 @@
 from pathlib import Path
 
 from PyQt5 import QtCore, QtGui, QtWidgets
-from PyQt5.QtCore import pyqtSlot, QObject
-from PyQt5.QtWidgets import QDialog, QFileDialog, QTextEdit, QPushButton
+from PyQt5.QtCore import pyqtSlot, QObject, QRegExp
+from PyQt5.QtGui import QRegExpValidator, QValidator
+from PyQt5.QtWidgets import QDialog, QFileDialog, QTextEdit, QPushButton, QMessageBox
 
 
 class CustomDialog(QDialog):
@@ -14,15 +15,35 @@ class CustomDialog(QDialog):
         self.rootPath = ''
         self.classes = []
 
+        reg_ex = QRegExp("(\\w+)(\\s*,?\\s*\\w+)*")
+        self.input_validator = QRegExpValidator(reg_ex, self.ui.classField)
+        self.ui.classField.setValidator(self.input_validator)
+
     def stringToArray(self, string):
         return set([x.strip() for x in string.split(',')])
 
     @pyqtSlot()
     def submit(self):
+
+        if self.input_validator.validate(self.ui.classField.text(), 0)[0] != QValidator.Acceptable:
+            self.createErrorMessageBox('Please enter comma separated list of classes')
+            return
+
+        if not self.ui.targetPath.text().strip():
+            self.createErrorMessageBox('Please select a target directory')
+            return
+
         self.filePath = Path(self.ui.targetPath.text())
         self.rootPath = Path(self.ui.sourcePath.text())
         self.classes = self.stringToArray(self.ui.classField.text())
         self.close()
+
+    def createErrorMessageBox(self, msg):
+        dlg = QMessageBox(self)
+        dlg.setWindowTitle('Error')
+        dlg.setIcon(QMessageBox.Warning)
+        dlg.setText(msg)
+        dlg.exec_()
 
     @pyqtSlot()
     def openFile(self):

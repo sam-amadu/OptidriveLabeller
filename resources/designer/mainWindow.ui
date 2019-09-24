@@ -38,14 +38,36 @@
           <item>
            <layout class="QHBoxLayout" name="horizontalLayout_2">
             <item>
-             <widget class="QLabel" name="width">
+             <widget class="QLabel" name="label">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
               <property name="text">
-               <string>Width</string>
+               <string>X</string>
               </property>
              </widget>
             </item>
             <item>
-             <widget class="QSpinBox" name="widthSpinner"/>
+             <widget class="QSpinBox" name="spinBox"/>
+            </item>
+            <item>
+             <widget class="QLabel" name="label_2">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Fixed" vsizetype="Minimum">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>Y</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QSpinBox" name="spinBox_2"/>
             </item>
             <item>
              <spacer name="horizontalSpacer">
@@ -64,6 +86,16 @@
              </spacer>
             </item>
             <item>
+             <widget class="QLabel" name="width">
+              <property name="text">
+               <string>Width</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QSpinBox" name="widthSpinner"/>
+            </item>
+            <item>
              <widget class="QLabel" name="height">
               <property name="text">
                <string>Height</string>
@@ -72,6 +104,13 @@
             </item>
             <item>
              <widget class="QSpinBox" name="heightSpinner"/>
+            </item>
+            <item>
+             <widget class="QPushButton" name="pushButton_2">
+              <property name="text">
+               <string>Crop</string>
+              </property>
+             </widget>
             </item>
            </layout>
           </item>
@@ -96,7 +135,7 @@
                <x>0</x>
                <y>0</y>
                <width>579</width>
-               <height>584</height>
+               <height>580</height>
               </rect>
              </property>
              <property name="sizePolicy">

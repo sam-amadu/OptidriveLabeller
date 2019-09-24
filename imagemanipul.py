@@ -1,6 +1,6 @@
 import os.path
 
-from PyQt5.QtCore import Qt, QRect, QSize
+from PyQt5.QtCore import Qt, QRect, QSize, pyqtSignal
 from PyQt5.QtGui import QPalette, QImage, QPixmap, QPainter, QKeySequence
 from PyQt5.QtPrintSupport import QPrinter, QPrintDialog
 from PyQt5.QtWidgets import QWidget, QSizePolicy, QScrollArea, QUndoStack, QMenu, QFileDialog, QMessageBox, \
@@ -182,9 +182,12 @@ class ImageViewer(QWidget):
 
 
 class ImageCropLabel(QLabel):
+    mouse_changed = pyqtSignal(int, int, name='mouseChanged')
+
     def __init__(self, parentQWidget = None):
         super(ImageCropLabel, self).__init__(parentQWidget)
         self.parent = parentQWidget
+        self.mouse_changed.connect(self.parent.parent.updateCoords)
         self.oldPixmap = QPixmap(self.pixmap())
         self.setMouseTracking(1)
 
@@ -209,6 +212,7 @@ class ImageCropLabel(QLabel):
 
     def mouseReleaseEvent(self, eventQMouseEvent):
         if eventQMouseEvent.button() & Qt.LeftButton:
+            self.mouse_changed.emit(eventQMouseEvent.x(), eventQMouseEvent.y())
             currentQRect = self.currentQRubberBand.geometry()
             cropQPixmap = self.pixmap().copy(currentQRect)
 

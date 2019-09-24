@@ -1,0 +1,6 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource>
+    <file>resources/ok.svg</file>
+    <file>resources/label.svg</file>
+</qresource>
+</RCC>

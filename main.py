@@ -6,7 +6,7 @@ from PyQt5.QtCore import *
 
 import sys
 from pathlib import Path
-import glob
+import resources
 
 import imagemanipul
 from CustomDialog import CustomDialog
@@ -14,8 +14,7 @@ from CustomFileSystemModel import CustomFileSystemModel
 from CustomTreeView import CustomTreeView
 from bootDialog import Ui_Dialog
 
-WINDOW_ICON = ".\\resources\\label.svg"
-FILE_ICON_OK = 'ok.svg'
+WINDOW_ICON = ":\\resources\\label.svg"
 
 
 # Subclass QMainWindow to customise your application's main window
@@ -65,6 +64,7 @@ class MainWindow(QMainWindow):
         self.createSizeManipulators(vbox)
 
         self.imagewidget = imagemanipul.ImageViewer(self)
+
         vbox.addWidget(self.imagewidget)
 
         self.createArrows(vbox)
@@ -117,18 +117,38 @@ class MainWindow(QMainWindow):
         horizLay = QHBoxLayout()
         horizLay.setAlignment(Qt.AlignTop)
 
+        leftalign = QSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        xCoord = QLabel("X")
+        self.xCoordField = QSpinBox()
+        self.xCoordField.setMinimum(0)
+        self.xCoordField.setMaximum(999999)
+        xCoord.setSizePolicy(leftalign)
+
+        yCoord = QLabel("Y")
+        self.yCoordField = QSpinBox()
+        self.yCoordField.setMinimum(0)
+        self.yCoordField.setMaximum(999999)
+        yCoord.setSizePolicy(leftalign)
+
         widthLabel = QLabel("Width")
         self.widthBox = QDoubleSpinBox()
         self.widthBox.setMaximum(999999)
         self.widthBox.setMinimum(0)
         self.widthBox.valueChanged.connect(self.on_valuechange)
+        widthLabel.setSizePolicy(leftalign)
 
         heightLabel = QLabel("Height")
         self.heightBox = QDoubleSpinBox()
         self.heightBox.setMaximum(999999)
         self.heightBox.setMinimum(0)
         self.heightBox.valueChanged.connect(self.on_valuechange)
+        heightLabel.setSizePolicy(leftalign)
 
+        horizLay.addWidget(xCoord)
+        horizLay.addWidget(self.xCoordField)
+        horizLay.addWidget(yCoord)
+        horizLay.addWidget(self.yCoordField)
+        horizLay.addItem(QSpacerItem(20, 20, QSizePolicy.Minimum, QSizePolicy.Minimum))
         horizLay.addWidget(heightLabel)
         horizLay.addWidget(self.heightBox)
         horizLay.addWidget(widthLabel)
@@ -236,6 +256,11 @@ class MainWindow(QMainWindow):
     def on_valuechange(self):
         self.imagewidget.imageLabel.resize(self.widthBox.value(), self.heightBox.value())
 
+    @pyqtSlot(int, int)
+    def updateCoords(self, x, y):
+        self.xCoordField.setValue(x)
+        self.yCoordField.setValue(y)
+
     @pyqtSlot()
     def on_buttonClick(self):
         selected = next(filter(lambda item: item.isChecked(), self.radios))
@@ -255,7 +280,7 @@ class MainWindow(QMainWindow):
                         file.write(label + '\n')
                 self.processed.append(Path(self.imagewidget.currentFilename))
                 modelIndex = self.tree.currentIndex()
-                self.tree.model().setData(modelIndex, QIcon(".\\resources\\ok.svg"), Qt.DecorationRole)
+                self.tree.model().setData(modelIndex, QIcon(), Qt.DecorationRole)
             except:
                 dlg = QMessageBox(self)
                 dlg.setWindowTitle('Failed')

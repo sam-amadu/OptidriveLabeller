@@ -219,7 +219,6 @@ class ImageCropLabel(QLabel):
             command = UndoResize(self, cropQPixmap,  self.oldPixmap)
             self.parent.undoStack.push(command)
 
-            self.setPixmap(cropQPixmap)
             self.currentQRubberBand.hide()
             self.parent.normalSize()
             self.updateFields(cropQPixmap.width(), cropQPixmap.height())

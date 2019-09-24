@@ -13,7 +13,8 @@ class ImageViewer(QWidget):
 
         self.parent = parent
         self.printer = QPrinter()
-        self.scaleFactor = 0.0
+        self.scaleFactor = 1.0
+        self.imgWidgRatio = 1.0
         self.currentFilename = None
 
         self.layout = QVBoxLayout()
@@ -21,7 +22,7 @@ class ImageViewer(QWidget):
         self.imageLabel = ImageCropLabel(self)
 
         self.imageLabel.setBackgroundRole(QPalette.Base)
-        self.imageLabel.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.imageLabel.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         self.imageLabel.setScaledContents(True)
 
         self.scrollArea = QScrollArea()
@@ -30,7 +31,7 @@ class ImageViewer(QWidget):
         self.scrollArea.setAlignment(Qt.AlignHCenter | Qt.AlignVCenter)
         self.scrollArea.setVisible(False)
         self.scrollArea.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-
+        self.scrollArea.setWidgetResizable(False)
         self.layout.addWidget(self.scrollArea)
 
         self.coords = QLabel('(x, y)')
@@ -127,10 +128,12 @@ class ImageViewer(QWidget):
     def normalSize(self):
         self.imageLabel.adjustSize()
         self.scaleFactor = 1.0
+        self.imageLabel.hasRubberBand(lambda: self.imageLabel.currentQRubberBand.hide()) # TODO: maybe also resize here
 
     def fitToWindow(self):
         fitToWindow = self.fitToWindowAct.isChecked()
         self.scrollArea.setWidgetResizable(fitToWindow)
+        self.imgWidgRatio = self.imageLabel.pixmap().size().height() / self.imageLabel.size().height()
         if not fitToWindow:
             self.normalSize()
 
@@ -162,7 +165,12 @@ class ImageViewer(QWidget):
     def scaleImage(self, factor):
         self.scaleFactor *= factor
         self.imageLabel.resize(self.scaleFactor * self.imageLabel.pixmap().size())
-
+        self.imageLabel.hasRubberBand(lambda: self.imageLabel.currentQRubberBand.setGeometry(
+            factor * self.imageLabel.currentQRubberBand.x(),
+            factor * self.imageLabel.currentQRubberBand.y(),
+            factor * self.imageLabel.currentQRubberBand.width(),
+            factor * self.imageLabel.currentQRubberBand.height()))
+        self.imgWidgRatio = self.imageLabel.size().height() / self.imageLabel.pixmap().size().height()
         self.adjustScrollBar(self.scrollArea.horizontalScrollBar(), factor)
         self.adjustScrollBar(self.scrollArea.verticalScrollBar(), factor)
 
@@ -182,7 +190,7 @@ class ImageViewer(QWidget):
 
 
 class ImageCropLabel(QLabel):
-    mouse_changed = pyqtSignal(int, int, name='mouseChanged')
+    mouse_changed = pyqtSignal(int, int, str, name='mouseChanged')
 
     def __init__(self, parentQWidget = None):
         super(ImageCropLabel, self).__init__(parentQWidget)
@@ -192,41 +200,33 @@ class ImageCropLabel(QLabel):
         self.setMouseTracking(1)
 
     def mousePressEvent(self, eventQMouseEvent):
-        if eventQMouseEvent.button() & Qt.LeftButton:
+        if eventQMouseEvent.buttons() == Qt.LeftButton:
             self.oldPixmap = QPixmap(self.pixmap())
+            self.hasRubberBand(lambda: self.currentQRubberBand.hide())
             self.originQPoint = eventQMouseEvent.pos()
+
+            self.mouse_changed.emit(self.originQPoint.x(), self.originQPoint.y(), 'origin')
             self.currentQRubberBand = QRubberBand(QRubberBand.Rectangle, self)
             self.currentQRubberBand.setGeometry(QRect(self.originQPoint, QSize()))
             self.currentQRubberBand.show()
 
-
     def mouseMoveEvent(self, eventQMouseEvent):
-        try:
+        self.parent.coords.setText('( %d , %d )' % (eventQMouseEvent.x(), eventQMouseEvent.y()))
+        if eventQMouseEvent.buttons() == Qt.LeftButton:
+            self.hasRubberBand(lambda: self.currentQRubberBand.setGeometry(QRect(self.originQPoint, eventQMouseEvent.pos()).normalized()))
 
-            self.parent.coords.setText('( %d , %d )' % (eventQMouseEvent.x(), eventQMouseEvent.y()))
+    def hasRubberBand(self, fun):
+        try:
             getattr(self, 'currentQRubberBand')
         except AttributeError:
             pass  # No attribute currentQRubberBand, but that's expected.
         else:
-            self.currentQRubberBand.setGeometry(QRect(self.originQPoint, eventQMouseEvent.pos()).normalized())
+            fun()
 
     def mouseReleaseEvent(self, eventQMouseEvent):
-        if eventQMouseEvent.button() & Qt.LeftButton:
-            self.mouse_changed.emit(eventQMouseEvent.x(), eventQMouseEvent.y())
-            currentQRect = self.currentQRubberBand.geometry()
-            cropQPixmap = self.pixmap().copy(currentQRect)
+        if eventQMouseEvent.button() == Qt.LeftButton:
+            self.mouse_changed.emit(self.currentQRubberBand.width(), self.currentQRubberBand.height(), 'size')
 
-            command = UndoResize(self, cropQPixmap,  self.oldPixmap)
-            self.parent.undoStack.push(command)
-
-            self.currentQRubberBand.hide()
-            self.parent.normalSize()
-            self.updateFields(cropQPixmap.width(), cropQPixmap.height())
-
-
-    def updateFields(self, width, height):
-        self.parent.parent.setHeight(height)
-        self.parent.parent.setWidth(width)
 
 class UndoResize(QUndoCommand):
     def __init__(self, imagelabel, newPixmap, oldPixmap):
@@ -238,9 +238,9 @@ class UndoResize(QUndoCommand):
     def redo(self):
         self.imagelabel.setPixmap(self.newPixmap)
         self.imagelabel.parent.normalSize()
-        self.imagelabel.updateFields(self.newPixmap.width(), self.newPixmap.height())
+        self.imagelabel.mouse_changed.emit(self.newPixmap.width(), self.newPixmap.height(), 'size')
 
     def undo(self):
         self.imagelabel.setPixmap(self.oldPixmap)
         self.imagelabel.parent.normalSize()
-        self.imagelabel.updateFields(self.oldPixmap.width(), self.oldPixmap.height())
+        self.imagelabel.mouse_changed.emit(self.oldPixmap.width(), self.oldPixmap.height(), 'size')

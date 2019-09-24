@@ -79,6 +79,7 @@ class MainWindow(QMainWindow):
         self.createMenus()
 
         self.setCentralWidget(mainwidget)
+        self.showMaximized()
 
     def showStartupDialog(self):
         startDiag = CustomDialog(Ui_Dialog())
@@ -134,15 +135,19 @@ class MainWindow(QMainWindow):
         self.widthBox = QDoubleSpinBox()
         self.widthBox.setMaximum(999999)
         self.widthBox.setMinimum(0)
-        self.widthBox.valueChanged.connect(self.on_valuechange)
         widthLabel.setSizePolicy(leftalign)
 
         heightLabel = QLabel("Height")
         self.heightBox = QDoubleSpinBox()
         self.heightBox.setMaximum(999999)
         self.heightBox.setMinimum(0)
-        self.heightBox.valueChanged.connect(self.on_valuechange)
         heightLabel.setSizePolicy(leftalign)
+
+        self.cropButton = QPushButton("Crop", self)
+        self.cropButton.setDefault(True)
+        self.cropButton.setEnabled(False)
+        self.cropButton.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.cropButton.clicked.connect(self.cropImage)
 
         horizLay.addWidget(xCoord)
         horizLay.addWidget(self.xCoordField)
@@ -153,6 +158,7 @@ class MainWindow(QMainWindow):
         horizLay.addWidget(self.heightBox)
         horizLay.addWidget(widthLabel)
         horizLay.addWidget(self.widthBox)
+        horizLay.addWidget(self.cropButton)
 
         layout.addLayout(horizLay)
 
@@ -220,6 +226,7 @@ class MainWindow(QMainWindow):
         self.previousButton.setEnabled(True)
         self.nextButton.setEnabled(True)
         self.saveButton.setEnabled(True)
+        self.cropButton.setEnabled(True)
 
     def createFileTree(self, layout, rootPath=None):
         tree = CustomTreeView(self)
@@ -253,17 +260,25 @@ class MainWindow(QMainWindow):
 
         return self.filePath.joinpath(fileName+str(index)+ext)
 
-    def on_valuechange(self):
-        self.imagewidget.imageLabel.resize(self.widthBox.value(), self.heightBox.value())
+    def cropImage(self):
+        ratio = self.imagewidget.imgWidgRatio
+        rect = QRect(ratio * self.xCoordField.value(), ratio * self.yCoordField.value(),
+                                                ratio * self.widthBox.value(), ratio * self.heightBox.value())
+        newImg = self.imagewidget.imageLabel.pixmap().copy(rect)
+        self.imagewidget.imageLabel.setPixmap(newImg)
 
-    @pyqtSlot(int, int)
-    def updateCoords(self, x, y):
-        self.xCoordField.setValue(x)
-        self.yCoordField.setValue(y)
+    @pyqtSlot(int, int, str)
+    def updateCoords(self, x, y, sigtype='origin'):
+        if sigtype == 'origin':
+            self.xCoordField.setValue(x)
+            self.yCoordField.setValue(y)
+        elif sigtype == 'size':
+            self.setWidth(x)
+            self.setHeight(y)
 
     @pyqtSlot()
     def on_buttonClick(self):
-        selected = next(filter(lambda item: item.isChecked(), self.radios))
+        selected = next(filter(lambda item: item.isChecked(), self.radios), None)
         if selected is not None:
             label = selected.text()
             try:

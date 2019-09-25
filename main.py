@@ -1,6 +1,4 @@
-import math
-
-from PyQt5.QtGui import QIcon
+from PyQt5.QtGui import QIcon, QPixmap, QKeySequence
 from PyQt5.QtWidgets import *
 from PyQt5.QtCore import *
 
@@ -132,18 +130,19 @@ class MainWindow(QMainWindow):
         yCoord.setSizePolicy(leftalign)
 
         widthLabel = QLabel("Width")
-        self.widthBox = QDoubleSpinBox()
+        self.widthBox = QSpinBox()
         self.widthBox.setMaximum(999999)
         self.widthBox.setMinimum(0)
         widthLabel.setSizePolicy(leftalign)
 
         heightLabel = QLabel("Height")
-        self.heightBox = QDoubleSpinBox()
+        self.heightBox = QSpinBox()
         self.heightBox.setMaximum(999999)
         self.heightBox.setMinimum(0)
         heightLabel.setSizePolicy(leftalign)
 
         self.cropButton = QPushButton("Crop", self)
+        self.cropButton.setShortcut(QKeySequence(Qt.Key_C))
         self.cropButton.setDefault(True)
         self.cropButton.setEnabled(False)
         self.cropButton.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
@@ -198,11 +197,13 @@ class MainWindow(QMainWindow):
         instructions = QLabel("Press Next / Previous to view the next image.")
 
         self.previousButton = QPushButton("Previous", self)
+        self.previousButton.setShortcut(QKeySequence(Qt.Key_P))
         self.previousButton.setEnabled(False)
         self.previousButton.setMaximumWidth(100)
         self.previousButton.clicked.connect(self.on_prevButtonClick)
 
         self.nextButton = QPushButton("Next", self)
+        self.nextButton.setShortcut(QKeySequence(Qt.Key_N))
         self.nextButton.setEnabled(False)
         self.nextButton.setMaximumWidth(100)
         self.nextButton.clicked.connect(self.on_nextButtonClick)
@@ -261,11 +262,14 @@ class MainWindow(QMainWindow):
         return self.filePath.joinpath(fileName+str(index)+ext)
 
     def cropImage(self):
-        ratio = self.imagewidget.imgWidgRatio
-        rect = QRect(ratio * self.xCoordField.value(), ratio * self.yCoordField.value(),
-                                                ratio * self.widthBox.value(), ratio * self.heightBox.value())
+        scale = self.imagewidget.scaleFactor
+        oldPixmap = QPixmap(self.imagewidget.imageLabel.pixmap())
+        rect = QRect(self.xCoordField.value() / scale, self.yCoordField.value() / scale,
+                                                self.widthBox.value() / scale, self.heightBox.value() / scale)
+
         newImg = self.imagewidget.imageLabel.pixmap().copy(rect)
-        self.imagewidget.imageLabel.setPixmap(newImg)
+        command = UndoResize(self.imagewidget.imageLabel, newImg, oldPixmap)
+        self.imagewidget.undoStack.push(command)
 
     @pyqtSlot(int, int, str)
     def updateCoords(self, x, y, sigtype='origin'):
@@ -364,6 +368,22 @@ class MainWindow(QMainWindow):
         return self.files[self.index]
 
 
+class UndoResize(QUndoCommand):
+    def __init__(self, imagelabel, newPixmap, oldPixmap):
+        QUndoCommand.__init__(self)
+        self.imagelabel = imagelabel
+        self.newPixmap = newPixmap
+        self.oldPixmap = oldPixmap
+
+    def redo(self):
+        self.imagelabel.setPixmap(self.newPixmap)
+        self.imagelabel.parent.normalSize()
+        self.imagelabel.mouse_changed.emit(self.newPixmap.width(), self.newPixmap.height(), 'size')
+
+    def undo(self):
+        self.imagelabel.setPixmap(self.oldPixmap)
+        self.imagelabel.parent.normalSize()
+        self.imagelabel.mouse_changed.emit(self.oldPixmap.width(), self.oldPixmap.height(), 'size')
 # You need one (and only one) QApplication instance per application.
 # Pass in sys.argv to allow command line arguments for your app.
 # If you know you won't use command line arguments QApplication([]) works too.

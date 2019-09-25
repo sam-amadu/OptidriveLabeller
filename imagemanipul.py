@@ -1,10 +1,9 @@
 import os.path
 
 from PyQt5.QtCore import Qt, QRect, QSize, pyqtSignal
-from PyQt5.QtGui import QPalette, QImage, QPixmap, QPainter, QKeySequence
-from PyQt5.QtPrintSupport import QPrinter, QPrintDialog
+from PyQt5.QtGui import QPalette, QImage, QPixmap, QKeySequence
 from PyQt5.QtWidgets import QWidget, QSizePolicy, QScrollArea, QUndoStack, QMenu, QFileDialog, QMessageBox, \
-    QAction, QLabel, QRubberBand, QUndoCommand, QVBoxLayout
+    QAction, QLabel, QRubberBand, QVBoxLayout
 
 
 class ImageViewer(QWidget):
@@ -12,9 +11,7 @@ class ImageViewer(QWidget):
         super().__init__()
 
         self.parent = parent
-        self.printer = QPrinter()
         self.scaleFactor = 1.0
-        self.imgWidgRatio = 1.0
         self.currentFilename = None
 
         self.layout = QVBoxLayout()
@@ -44,7 +41,6 @@ class ImageViewer(QWidget):
         fileMenu = QMenu("&File", self)
         fileMenu.addAction(self.openAct)
         fileMenu.addAction(self.saveAct)
-        fileMenu.addAction(self.printAct)
 
         viewMenu = QMenu("&View", self)
         viewMenu.addAction(self.zoomInAct)
@@ -86,7 +82,6 @@ class ImageViewer(QWidget):
             self.parent.tree.setCurrentIndex(self.parent.model.index(fileName))
 
             self.scrollArea.setVisible(True)
-            self.printAct.setEnabled(True)
             self.fitToWindowAct.setEnabled(True)
             self.parent.enableButtons()
             self.updateActions()
@@ -108,17 +103,6 @@ class ImageViewer(QWidget):
         toSave = img.toImage()
         toSave.save(str(fileName))
 
-    def print_(self):
-        dialog = QPrintDialog(self.printer, self)
-        if dialog.exec_():
-            painter = QPainter(self.printer)
-            rect = painter.viewport()
-            size = self.imageLabel.pixmap().size()
-            size.scale(rect.size(), Qt.KeepAspectRatio)
-            painter.setViewport(rect.x(), rect.y(), size.width(), size.height())
-            painter.setWindow(self.imageLabel.pixmap().rect())
-            painter.drawPixmap(0, 0, self.imageLabel.pixmap())
-
     def zoomIn(self):
         self.scaleImage(1.25)
 
@@ -128,12 +112,12 @@ class ImageViewer(QWidget):
     def normalSize(self):
         self.imageLabel.adjustSize()
         self.scaleFactor = 1.0
-        self.imageLabel.hasRubberBand(lambda: self.imageLabel.currentQRubberBand.hide()) # TODO: maybe also resize here
+        self.imageLabel.hasRubberBand(lambda: self.imageLabel.currentQRubberBand.hide())  # TODO: maybe also resize here
 
     def fitToWindow(self):
         fitToWindow = self.fitToWindowAct.isChecked()
+        oldSize = self.imageLabel.size()
         self.scrollArea.setWidgetResizable(fitToWindow)
-        self.imgWidgRatio = self.imageLabel.pixmap().size().height() / self.imageLabel.size().height()
         if not fitToWindow:
             self.normalSize()
 
@@ -141,8 +125,7 @@ class ImageViewer(QWidget):
 
     def createActions(self):
         self.openAct = QAction("&Open...", self, shortcut="Ctrl+O", triggered=self.open)
-        self.saveAct = QAction("&Save As...", self, shortcut="Ctrl+S", triggered=self.save)
-        self.printAct = QAction("&Print...", self, shortcut="Ctrl+P", enabled=False, triggered=self.print_)
+        self.saveAct = QAction("&Save As...", self, shortcut="Ctrl+Shift+S", triggered=self.save)
         self.zoomInAct = QAction("Zoom &In (25%)", self, shortcut="Ctrl++", enabled=False,
                                  triggered=self.zoomIn)
         self.zoomOutAct = QAction("Zoom &Out (25%)", self, shortcut="Ctrl+-", enabled=False,
@@ -170,7 +153,6 @@ class ImageViewer(QWidget):
             factor * self.imageLabel.currentQRubberBand.y(),
             factor * self.imageLabel.currentQRubberBand.width(),
             factor * self.imageLabel.currentQRubberBand.height()))
-        self.imgWidgRatio = self.imageLabel.size().height() / self.imageLabel.pixmap().size().height()
         self.adjustScrollBar(self.scrollArea.horizontalScrollBar(), factor)
         self.adjustScrollBar(self.scrollArea.verticalScrollBar(), factor)
 
@@ -196,7 +178,6 @@ class ImageCropLabel(QLabel):
         super(ImageCropLabel, self).__init__(parentQWidget)
         self.parent = parentQWidget
         self.mouse_changed.connect(self.parent.parent.updateCoords)
-        self.oldPixmap = QPixmap(self.pixmap())
         self.setMouseTracking(1)
 
     def mousePressEvent(self, eventQMouseEvent):
@@ -228,19 +209,5 @@ class ImageCropLabel(QLabel):
             self.mouse_changed.emit(self.currentQRubberBand.width(), self.currentQRubberBand.height(), 'size')
 
 
-class UndoResize(QUndoCommand):
-    def __init__(self, imagelabel, newPixmap, oldPixmap):
-        QUndoCommand.__init__(self)
-        self.imagelabel = imagelabel
-        self.newPixmap = newPixmap
-        self.oldPixmap = oldPixmap
 
-    def redo(self):
-        self.imagelabel.setPixmap(self.newPixmap)
-        self.imagelabel.parent.normalSize()
-        self.imagelabel.mouse_changed.emit(self.newPixmap.width(), self.newPixmap.height(), 'size')
 
-    def undo(self):
-        self.imagelabel.setPixmap(self.oldPixmap)
-        self.imagelabel.parent.normalSize()
-        self.imagelabel.mouse_changed.emit(self.oldPixmap.width(), self.oldPixmap.height(), 'size')

@@ -16,4 +16,5 @@
  ## Build
   To build the tool from source the PyQt5/Qt library has to be in the path.
   Then PyInstaller can be used to build the EXE file:
+  
     - pyinstaller --onefile main.py

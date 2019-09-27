@@ -26,7 +26,7 @@ class MainWindow(QMainWindow):
         self.files = []
         self.processed = []
         self.radios = []
-        self.csv = False
+        self.csv = True
 
         if args is None or len(args[0]) == 1:
             startDiag = self.showStartupDialog()
@@ -97,20 +97,28 @@ class MainWindow(QMainWindow):
             return []
 
     def createMenus(self):
+        self.aboutMenu = QMenu("&About", self)
+        self.aboutMenu.addAction(self.helpAct)
+        self.aboutMenu.addAction(self.howToAct)
+
         self.fileMenu = QMenu("&Exit", self)
         self.fileMenu.addAction(self.exitAct)
 
         self.labelMenu = QMenu("Labelling", self)
+        self.labelMenu.addAction(self.setTargetAct)
         self.labelMenu.addAction(self.csvAct)
 
         self.menuBar().addMenu(self.labelMenu)
         self.menuBar().addMenu(self.fileMenu)
+        self.menuBar().addMenu(self.aboutMenu)
 
     def setWidth(self, value):
-        self.widthBox.setValue(value)
+        if self.widthBox.isEnabled():
+            self.widthBox.setValue(value)
 
     def setHeight(self, value):
-        self.heightBox.setValue(value)
+        if self.heightBox.isEnabled():
+            self.heightBox.setValue(value)
 
     def createSizeManipulators(self, layout):
         horizLay = QHBoxLayout()
@@ -142,11 +150,16 @@ class MainWindow(QMainWindow):
         heightLabel.setSizePolicy(leftalign)
 
         self.cropButton = QPushButton("Crop", self)
-        self.cropButton.setShortcut(QKeySequence(Qt.Key_C))
+        self.cropButton.setShortcut(QKeySequence(Qt.CTRL + Qt.Key_C))
         self.cropButton.setDefault(True)
         self.cropButton.setEnabled(False)
         self.cropButton.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.cropButton.clicked.connect(self.cropImage)
+
+        self.fixCheck = QCheckBox("Fixed")
+        self.fixCheck.setChecked(False)
+        self.fixCheck.toggled.connect(self.fixSizeFields)
+        self.fixCheck.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Minimum)
 
         horizLay.addWidget(xCoord)
         horizLay.addWidget(self.xCoordField)
@@ -157,9 +170,14 @@ class MainWindow(QMainWindow):
         horizLay.addWidget(self.heightBox)
         horizLay.addWidget(widthLabel)
         horizLay.addWidget(self.widthBox)
+        horizLay.addWidget(self.fixCheck)
         horizLay.addWidget(self.cropButton)
 
         layout.addLayout(horizLay)
+
+    def fixSizeFields(self):
+        self.heightBox.setDisabled(self.fixCheck.isChecked())
+        self.widthBox.setDisabled(self.fixCheck.isChecked())
 
     def createLabelField(self, layout):
         grid = QGridLayout()
@@ -182,6 +200,7 @@ class MainWindow(QMainWindow):
             c_index += 1
 
         self.saveButton = QPushButton("Save", self)
+        self.saveButton.setShortcut(QKeySequence(Qt.CTRL + Qt.Key_S))
         self.saveButton.setDefault(True)
         self.saveButton.setEnabled(False)
         self.saveButton.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
@@ -197,13 +216,13 @@ class MainWindow(QMainWindow):
         instructions = QLabel("Press Next / Previous to view the next image.")
 
         self.previousButton = QPushButton("Previous", self)
-        self.previousButton.setShortcut(QKeySequence(Qt.Key_P))
+        self.previousButton.setShortcut(QKeySequence(Qt.CTRL + Qt.Key_P))
         self.previousButton.setEnabled(False)
         self.previousButton.setMaximumWidth(100)
         self.previousButton.clicked.connect(self.on_prevButtonClick)
 
         self.nextButton = QPushButton("Next", self)
-        self.nextButton.setShortcut(QKeySequence(Qt.Key_N))
+        self.nextButton.setShortcut(QKeySequence(Qt.CTRL + Qt.Key_N))
         self.nextButton.setEnabled(False)
         self.nextButton.setMaximumWidth(100)
         self.nextButton.clicked.connect(self.on_nextButtonClick)
@@ -218,10 +237,53 @@ class MainWindow(QMainWindow):
 
     def createActions(self):
         self.exitAct = QAction("&Exit", self, shortcut="Ctrl+Q", triggered=self.close)
+        self.setTargetAct = QAction("Set Target directory...", self, triggered=self.setFilePath)
         self.csvAct = QAction("Save in CSV", self, shortcut="Ctrl+G", checkable=True, triggered=self.toggleCollateMode)
+        self.csvAct.setChecked(True)
+
+        self.helpAct = QAction("&Help", self, shortcut="Ctrl+H", triggered=self.showHelp)
+        self.howToAct = QAction("&How to Use", self, triggered=self.showHowTo)
 
     def toggleCollateMode(self):
         self.csv = self.csvAct.isChecked()
+
+    def showHelp(self):
+        dlg = QMessageBox(self)
+        dlg.setWindowTitle('Help')
+        dlg.setIcon(QMessageBox.Question)
+
+        msg = "<html>" \
+              "<h1>Keyboard Shortcuts</h1>" \
+              "<p>Next Image <span style=\"font-weight: bold\">Ctrl+N</span></p>" \
+              "<p>Crop Image <span style=\"font-weight: bold\">Ctrl+C</span></p>" \
+              "<p>Previous Image <span style=\"font-weight: bold\">Ctrl+P</span></p>" \
+              "<p>Undo <span style=\"font-weight: bold\">Ctrl+Z</span></p></p>" \
+              "<p>Redo <span style=\"font-weight: bold\">Ctrl+R</span></p></p>" \
+              "</html>"
+
+        dlg.setText(msg)
+        dlg.exec_()
+
+    def showHowTo(self):
+        dlg = QMessageBox(self)
+        dlg.setWindowTitle('Help')
+        dlg.setIcon(QMessageBox.Question)
+
+        msg = "<html>" \
+              "<h1>How to use</h1>" \
+              "<p>Select Images to edit by double clicking in the tree view. Changing the image can be achieved by " \
+              "using the KeyShortcuts Ctrl+N and Ctrl+P or the arrow keys.</p>" \
+              "<p>Draw the area to crop to using click and drag. This will set the coordinates and the width/height of " \
+              "the crop. You can also change the fields directly. (Note cropping during fit screen mode is currently" \
+              "broken.)</p>" \
+              "<p>Once the desired area is selected, click the Crop button or Ctrl+C to crop, select the class and Save" \
+              "using Ctrl+S or the Save button.</p>" \
+              "<p>For uniform cropping the box size can be fixed using the checkbox \"Fixed\" and the new coordinates " \
+              "seclected with a click.</p>" \
+              "<p>By default the classes are saved into a CSV file to change this use the \"Labelling\" menu.</p>" \
+              "</html>"
+        dlg.setText(msg)
+        dlg.exec_()
 
     def enableButtons(self):
         self.previousButton.setEnabled(True)
@@ -254,18 +316,18 @@ class MainWindow(QMainWindow):
     def generateFileName(self, origFilename):
         ext = Path(origFilename).suffix
 
-        index = 0
-        fileName = 'img_'
-        while self.filePath.joinpath(fileName + str(index) + ext).is_file():
-            index = index+1
+        index = 1
+        fileName = 'img'
+        while self.filePath.joinpath(fileName + str(index).zfill(4) + ext).is_file():
+            index = index + 1
 
-        return self.filePath.joinpath(fileName+str(index)+ext)
+        return self.filePath.joinpath(fileName + str(index).zfill(4) + ext)
 
     def cropImage(self):
         scale = self.imagewidget.scaleFactor
         oldPixmap = QPixmap(self.imagewidget.imageLabel.pixmap())
         rect = QRect(self.xCoordField.value() / scale, self.yCoordField.value() / scale,
-                                                self.widthBox.value() / scale, self.heightBox.value() / scale)
+                     self.widthBox.value() / scale, self.heightBox.value() / scale)
 
         newImg = self.imagewidget.imageLabel.pixmap().copy(rect)
         command = UndoResize(self.imagewidget.imageLabel, newImg, oldPixmap)
@@ -285,17 +347,18 @@ class MainWindow(QMainWindow):
         selected = next(filter(lambda item: item.isChecked(), self.radios), None)
         if selected is not None:
             label = selected.text()
+            img = self.imagewidget.imageLabel.pixmap()
+            fileName = self.generateFileName(self.imagewidget.currentFilename)
+
             try:
-                img = self.imagewidget.imageLabel.pixmap()
-                fileName = self.generateFileName(self.imagewidget.currentFilename)
                 self.imagewidget.saveImg(img, fileName)
 
                 if self.csv:
                     with self.filePath.joinpath('labels.csv').open(mode='a+') as file:
-                        file.write(str(fileName) + ';' + label + '\n')
+                        file.write(str(fileName.name) + ';' + label + '\n')
                 else:
                     name = fileName.name
-                    with self.filePath.joinpath(name+'.txt').open(mode='a+') as file:
+                    with self.filePath.joinpath(name + '.txt').open(mode='a+') as file:
                         file.write(label + '\n')
                 self.processed.append(Path(self.imagewidget.currentFilename))
                 modelIndex = self.tree.currentIndex()
@@ -320,11 +383,18 @@ class MainWindow(QMainWindow):
             dlg.setText('Please provide a valid label.')
             dlg.exec_()
 
+    @pyqtSlot()
+    def setFilePath(self):
+        dir = QFileDialog.getExistingDirectory(self, "Open Directory", '',
+                                               QFileDialog.ShowDirsOnly)
+
+        self.filePath = Path(dir)
+
     def getNeighbours(self, fileName):
         path = Path(fileName)
         ext = path.suffix
         dir = path.parent.resolve()
-        self.files = sorted(dir.glob("*"+ext))
+        self.files = list(dir.glob("*" + ext))
 
         self.getCurrentFileIndex(fileName)
 
@@ -341,10 +411,12 @@ class MainWindow(QMainWindow):
 
     def keyReleaseEvent(self, eventQKeyEvent):
         key = eventQKeyEvent.key()
-        if key == Qt.Key_Left:
-            self.openNextFile(reversed=True)
-        elif key == Qt.Key_Right:
-            self.openNextFile()
+        if self.imagewidget.scrollArea.hasFocus():
+            if key == Qt.Key_Left:
+                self.openNextFile(reversed=True)
+            elif key == Qt.Key_Right:
+                self.openNextFile()
+            eventQKeyEvent.accept()
 
     @pyqtSlot()
     def on_nextButtonClick(self):
@@ -357,7 +429,6 @@ class MainWindow(QMainWindow):
     def openNextFile(self, reversed=False):
         if self.files:
             self.imagewidget.openFile(str(self.getNextFileName(reversed=reversed)))
-
 
     def getNextFileName(self, reversed=False):
         if reversed:
@@ -384,6 +455,8 @@ class UndoResize(QUndoCommand):
         self.imagelabel.setPixmap(self.oldPixmap)
         self.imagelabel.parent.normalSize()
         self.imagelabel.mouse_changed.emit(self.oldPixmap.width(), self.oldPixmap.height(), 'size')
+
+
 # You need one (and only one) QApplication instance per application.
 # Pass in sys.argv to allow command line arguments for your app.
 # If you know you won't use command line arguments QApplication([]) works too.

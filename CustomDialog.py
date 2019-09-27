@@ -1,10 +1,9 @@
 from pathlib import Path
 
-from PyQt5 import QtCore, QtGui, QtWidgets
-from PyQt5.QtCore import pyqtSlot, QObject, QRegExp
+from PyQt5.QtCore import pyqtSlot, QRegExp
 from PyQt5.QtGui import QRegExpValidator, QValidator
-from PyQt5.QtWidgets import QDialog, QFileDialog, QTextEdit, QPushButton, QMessageBox
-
+from PyQt5.QtWidgets import QDialog, QFileDialog, QPushButton, QMessageBox, QApplication
+import sys
 
 class CustomDialog(QDialog):
     def __init__(self, ui):
@@ -36,7 +35,7 @@ class CustomDialog(QDialog):
         self.filePath = Path(self.ui.targetPath.text())
         self.rootPath = Path(self.ui.sourcePath.text())
         self.classes = self.stringToArray(self.ui.classField.text())
-        self.close()
+        self.accept()
 
     def createErrorMessageBox(self, msg):
         dlg = QMessageBox(self)
@@ -57,3 +56,7 @@ class CustomDialog(QDialog):
                 self.ui.sourcePath.setText(dir)
             elif buttonname == 'selectTarget':
                 self.ui.targetPath.setText(dir)
+
+    def reject(self):
+        QApplication.instance().exit()
+        sys.exit()

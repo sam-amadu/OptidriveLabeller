@@ -1,4 +1,5 @@
 import os.path
+import math
 
 from PyQt5.QtCore import Qt, QRect, QSize, pyqtSignal
 from PyQt5.QtGui import QPalette, QImage, QPixmap, QKeySequence
@@ -163,12 +164,11 @@ class ImageViewer(QWidget):
         scrollBar.setValue(int(factor * scrollBar.value()
                                + ((factor - 1) * scrollBar.pageStep() / 2)))
 
-    def contextMenuEvent(self, event):
-        cmenu = QMenu(self)
-
-        cmenu.addAction(self.saveAct)
-        cmenu.addAction(self.openAct)
-        action = cmenu.exec_(self.mapToGlobal(event.pos()))
+    def adjustScrollBars(self, scrollArea, x, y):
+        horiz = scrollArea.horizontalScrollBar()
+        vert = scrollArea.verticalScrollBar()
+        horiz.setValue(horiz.value() + x)
+        vert.setValue(vert.value() + y)
 
 
 class ImageCropLabel(QLabel):
@@ -194,7 +194,24 @@ class ImageCropLabel(QLabel):
     def mouseMoveEvent(self, eventQMouseEvent):
         self.parent.coords.setText('( %d , %d )' % (eventQMouseEvent.x(), eventQMouseEvent.y()))
         if eventQMouseEvent.buttons() == Qt.LeftButton:
+            oldSize = self.currentQRubberBand.size()
             self.hasRubberBand(lambda: self.currentQRubberBand.setGeometry(QRect(self.originQPoint, eventQMouseEvent.pos()).normalized()))
+            newSize = self.currentQRubberBand.size()
+            deltaSize = newSize - oldSize
+
+            if not self.insideViewport(eventQMouseEvent, self.parent.scrollArea):
+                signx = -1 if eventQMouseEvent.x() < self.originQPoint.x() else 1
+                signy = -1 if eventQMouseEvent.y() < self.originQPoint.y() else 1
+                self.parent.adjustScrollBars(self.parent.scrollArea, signx * deltaSize.width(), signy * deltaSize.height())
+
+    def insideViewport(self, mouse, scrollArea):
+        x = mouse.x()
+        y = mouse.y()
+        viewport = scrollArea.viewport()
+        maxx = viewport.x() + viewport.size().width()
+        maxy = viewport.y() + viewport.size().height()
+
+        return (viewport.x() <= x <= maxx) and (viewport.y() <= y <= maxy)
 
     def hasRubberBand(self, fun):
         try:

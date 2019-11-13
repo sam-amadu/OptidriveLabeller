@@ -394,7 +394,7 @@ class MainWindow(QMainWindow):
         path = Path(fileName)
         ext = path.suffix
         dir = path.parent.resolve()
-        self.files = list(dir.glob("*" + ext))
+        self.files = sorted(dir.glob("*" + ext))
 
         self.getCurrentFileIndex(fileName)
 
